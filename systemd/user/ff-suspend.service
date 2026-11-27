@@ -7,6 +7,7 @@ SyslogIdentifier=%p
 ExecStart=dash -c '\
 	sd() { systemctl -q --user $1 waterfox.scope; }; \
 	while :; do xdpms wait 300 || exit 1; sleep 5; xdpms check || { \
+		[ $? -ne 2 ] || { xset +dpms; continue; }; \
 		sd is-active && sd freeze && thaw=t || thaw=; \
 		xiwait || exit 1; [ -z "$thaw" ] || sd thaw; }; done'
 
