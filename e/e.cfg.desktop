@@ -1830,15 +1830,15 @@ group "E_Config" struct {
   value "screensaver_ask_presentation_timeout" double 30.0000000000000000000000000;
   value "screensaver_blanking" int 2;
   value "screensaver_desklock_timeout" int 0;
-  value "screensaver_dpms_off" uchar 0;
-  value "screensaver_enable" int 1;
+  value "screensaver_dpms_off" uchar 1;
+  value "screensaver_enable" int 0;
   value "screensaver_expose" int 2;
   value "screensaver_hibernate" uchar 0;
   value "screensaver_interval" int 0;
   value "screensaver_suspend" uchar 0;
   value "screensaver_suspend_delay" double 15.0000000000000000000000000;
   value "screensaver_suspend_on_ac" uchar 0;
-  value "screensaver_timeout" int 5400;
+  value "screensaver_timeout" int 3600;
   value "screensaver_wake_on_notify" int 0;
   value "screensaver_wake_on_urgent" int 0;
   value "show_cursor" uchar 1;
@@ -3298,6 +3298,7 @@ group "Tasks_Config" struct {
     group "Tasks_Config_Item" struct {
       value "icon_only" uchar 0;
       value "id" string "0";
+      value "live_preview" uchar 0;
       value "minh" int 32;
       value "minw" int 100;
       value "preview" uchar 0;
@@ -3309,6 +3310,7 @@ group "Tasks_Config" struct {
     group "Tasks_Config_Item" struct {
       value "icon_only" uchar 0;
       value "id" string "tasks.0";
+      value "live_preview" uchar 0;
       value "minh" int 32;
       value "minw" int 100;
       value "preview" uchar 0;
@@ -3320,6 +3322,7 @@ group "Tasks_Config" struct {
     group "Tasks_Config_Item" struct {
       value "icon_only" uchar 0;
       value "id" string "tasks.1";
+      value "live_preview" uchar 0;
       value "minh" int 32;
       value "minw" int 100;
       value "preview" uchar 0;
