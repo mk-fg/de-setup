@@ -416,7 +416,7 @@ class ImagePicker:
 
 	def _p_list_refresh(self, p, p_list_nx_cleanup=False):
 		dir_updates = dict()
-		if not p.is_dir(): return self.p_map.setdefault(None, {p})
+		if not p.is_dir(): return self.p_map.setdefault(None, set()).add(p)
 		for root, dirs, files in os.walk(p, followlinks=True):
 			root = pl.Path(root).resolve()
 			if (ts := root.stat().st_mtime) == self.p_map_mtimes.get(root): continue
@@ -490,7 +490,7 @@ class ImagePicker:
 				p = cache.get(('ds', dpy.n))
 				if not p: p = cache['ds', dpy.n] = self.get_random_image(dpy)
 			else: p = self.get_random_image(dpy)
-			if self.opts.proc.desktop_label:
+			if (o := self.opts.proc) and o.desktop_label:
 				p = self.proc_desktop_label(p, label_fmt, dpy, x, y)
 				if not p: raise ImagePickerError('Failed to add desktop-id label to pre-processed image')
 			yield p, dpy, x, y
