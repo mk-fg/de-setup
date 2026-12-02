@@ -2,7 +2,9 @@
 
 My configuration and customization bits for WM/DEs.
 
-Currently includes stuff for [Enlightenment] (E17+) on X11.
+Currently includes stuff for [Enlightenment] (E17+) on X11,
+until I have time and other resources to switch to something else -
+wouldn't recommend using most of this crap nowadays.
 
 Feel free to reuse anything of value in this however you want.
 
@@ -15,8 +17,7 @@ Feel free to reuse anything of value in this however you want.
 - [Specific components](#hdr-specific_components)
 
     - [Systemd system/user-session units](#hdr-systemd_system_user-session_units)
-    - [Enlightenment configs (e/e.cfg.*)](#hdr-enlightenment_configs__e_e.cfg.__)
-    - [Enlightenment Edje Themes (e/themes)](#hdr-enlightenment_edje_themes__e_themes_)
+    - [E/Enlightenment WM/DE stuff](#hdr-e_enlightenment_wm_de_stuff)
     - [conky](#hdr-conky)
     - [mpv](#hdr-mpv)
 
@@ -36,7 +37,7 @@ Repository URLs:
 
 
 
-<a name=hdr-general_info></a><a name=user-content-hdr-general_info></a>
+<a name=hdr-general_info></a>
 ## General Info
 
 It's not some cool tiling setup, as I prefer (and use) fullscreen windows on
@@ -53,14 +54,14 @@ open on desktop-1.
 [yeahconsole]: http://phrat.de/yeahtools.html
 
 
-<a name=hdr-specific_components></a><a name=user-content-hdr-specific_components></a>
+<a name=hdr-specific_components></a>
 ## Specific components
 
 Notes on specific components of the setup, usually in their own subtrees.
 
 
 
-<a name=hdr-systemd_system_user-session_units></a><a name=user-content-hdr-systemd_system_user-session_units></a>
+<a name=hdr-systemd_system_user-session_units></a>
 ### Systemd system/user-session units
 
 Don't have any \*dm (as in GDM, KDM, etc), simply starting WM with screen locker
@@ -76,12 +77,28 @@ user\@1000 daemon's "startx.target" - see stuff under "systemd" for more info.
 
 
 
-<a name=hdr-enlightenment_configs__e_e.cfg.__></a><a name=user-content-hdr-enlightenment_configs__e_e.cfg.__></a>
-### Enlightenment configs (e/e.cfg.*)
+<a name=hdr-e_enlightenment_wm_de_stuff></a>
+### E/Enlightenment WM/DE stuff
 
-Created/processed by [e-config-backup] tool (eet/TextX-based parser),
-and used to detect any new options between version upgrades, or (rare)
-[migrations between config schemas].
+All under `e/e.cfg.*` and `e/themes`, and deprecated.
+
+Since mid-2026, E seem to be entirely vibe-coded and increasingly falling apart
+for me (probably due to that), so mostly legacy stuff to get rid of, by switching
+to some basic wayland compositor or maybe a different OS (like netbsd, haiku or redox).
+
+`e/e.cfg.*` config-dumps are created/processed by [e-config-backup] tool
+(eet/TextX-based parser), and were used to detect any new options between
+version upgrades, or for (rare) [migrations between config schemas].
+
+`e/themes` is for Enlightenment Edje theme(s), which are tweaks on ones from E repositories,
+and might include assets (icons, sounds, etc) from these, so not original by any means.
+
+Terminology color theme ini files can be installing using
+`./data/colorschemes/add_color_scheme.sh` script from terminology repo,
+as described in COLORSCHEMES.md, for example:
+
+    % ./data/colorschemes/add_color_scheme.sh \
+      eet ~/.config/terminology/colorschemes.eet dark-fir.ini
 
 [e-config-backup]: bin/e-config-backup
 [migrations between config schemas]:
@@ -89,21 +106,7 @@ and used to detect any new options between version upgrades, or (rare)
 
 
 
-<a name=hdr-enlightenment_edje_themes__e_themes_></a><a name=user-content-hdr-enlightenment_edje_themes__e_themes_></a>
-### Enlightenment Edje Themes (e/themes)
-
-Mostly based on ones from E repositories, and might include assets
-(icons, sounds, etc) from these, so not original by any means, just tweaked slightly.
-
-Terminology color theme ini files can be installing using `./data/colorschemes/add_color_scheme.sh`
-script from terminology repo, as described in COLORSCHEMES.md, for example:
-
-    % ./data/colorschemes/add_color_scheme.sh \
-      eet ~/.config/terminology/colorschemes.eet dark-fir.ini
-
-
-
-<a name=hdr-conky></a><a name=user-content-hdr-conky></a>
+<a name=hdr-conky></a>
 ### conky
 
 Common "top + stuff" vertical layout with radial displays
@@ -149,14 +152,14 @@ obsoleted by `-j` option in lm\_sensors' default cli tool.
 
 
 
-<a name=hdr-mpv></a><a name=user-content-hdr-mpv></a>
+<a name=hdr-mpv></a>
 ### mpv
 
 `script=...` option can be used in the main config (e.g. `~/.mpv/config`) to
 load lua stuff, like this: `script=~/.mpv/fg.status.lua` (one line per script)
 
 
-<a name=hdr-fg.status.lua></a><a name=user-content-hdr-fg.status.lua></a>
+<a name=hdr-fg.status.lua></a>
 #### [fg.status.lua]
 [fg.status.lua]: mpv/fg.status.lua
 
@@ -175,7 +178,7 @@ decoded seconds, used/max state in dynamic B/K/M/G units), and then A/V bitrates
 Bitrates are generally useful when streaming stuff over network.
 
 
-<a name=hdr-fg.lavfi-audio-vis.lua></a><a name=user-content-hdr-fg.lavfi-audio-vis.lua></a>
+<a name=hdr-fg.lavfi-audio-vis.lua></a>
 #### [fg.lavfi-audio-vis.lua]
 [fg.lavfi-audio-vis.lua]: mpv/fg.lavfi-audio-vis.lua
 
@@ -198,7 +201,7 @@ fg.lavfi-audio-vis.on` in input.conf, and I'm using that in a player frontend
 ([emms](https://github.com/mk-fg/emacs-setup/blob/master/core/fg_emms.el)).
 
 
-<a name=hdr-fg.file-keys.lua></a><a name=user-content-hdr-fg.file-keys.lua></a>
+<a name=hdr-fg.file-keys.lua></a>
 #### [fg.file-keys.lua]
 [fg.file-keys.lua]: mpv/fg.file-keys.lua
 
@@ -209,7 +212,7 @@ media files as you go through them, e.g. one-off stuff downloaded via [yt-dlp].
 [yt-dlp]: https://github.com/yt-dlp/yt-dlp
 
 
-<a name=hdr-xbindkeys></a><a name=user-content-hdr-xbindkeys></a>
+<a name=hdr-xbindkeys></a>
 ### [xbindkeys]
 [xbindkeys]: xbindkeys.scm
 
@@ -222,7 +225,7 @@ More info in [Debounce bogus repeated mouse clicks] blog post.
 
 
 
-<a name=hdr-bin></a><a name=user-content-hdr-bin></a>
+<a name=hdr-bin></a>
 ### bin
 
 Somewhat-obsolete scripts for whatever startup/init functionality and key bindings.
@@ -276,7 +279,7 @@ Somewhat notable stuff:
 
 
 
-<a name=hdr-themes></a><a name=user-content-hdr-themes></a>
+<a name=hdr-themes></a>
 ### Themes
 
 Don't really need much from these, as browser, mpv, emacs and terminal have
