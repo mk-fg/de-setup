@@ -22,12 +22,6 @@ def hash_file(p, c=None, person=b'fgbg', chunk=1*2**20):
 		for chunk in iter(ft.partial(src.read, chunk), b''): p_hash.update(chunk)
 	return hash_str(p_hash.digest(), c, person)
 
-def p_mtime(p):
-	try: return p.stat().st_mtime
-	except OSError as err:
-		if err.errno != errno.ENOENT: raise
-		return 0
-
 parse_time_delta = lambda spec: sum(a*b for a,b in zip(
 	[1, 60, 3600], reversed(list(map(float, spec.split(':', 2)))) ))
 
@@ -521,40 +515,41 @@ class ImagePicker:
 
 	@_proc_error_wrapper
 	def proc_image_base(self, p, dpy):
-		if self.opts.proc:
-			if isinstance(magick := self.opts.proc.magick, dict):
-				magick = magick.get(dpy.n, magick.get(None))
-			magick.h_flip = random.random() < self.opts.proc.flip_chance
-			img_hash = hash_file(p, person=self.opts.proc.hash_person)
-			img_hash = '\0'.join([img_hash, magick.opts_hash(), *map(str, [dpy.w, dpy.h])])
-			img_hash = hash_str(img_hash, 16, self.opts.proc.hash_person)
-			k, k_prev, p_src = f'current.{dpy.n}', f'last.{dpy.n}', p
-			if k in self.proc_files:
-				if self.opts.proc.cache and k_prev in self.proc_files:
-					self.proc_files[k_prev].unlink(missing_ok=True)
-				self.proc_files[k_prev] = self.proc_files[k]
-			p = self.proc_files[k] = self.proc_dir / f'fgbg.{img_hash}.png'
-			if not p.exists():
-				p_tmp = self.proc_files['tmp'] = p.parent / (p.name + '.tmp')
-				try: image_magick(p_src, p_tmp, magick, dpy)
-				except ImageMagickSkip:
-					self.p_skip.add(p_src)
-					return self.get_random_image(dpy)
-				p_tmp.rename(p)
-			else: p.touch()
-			if self.opts.cleanup and random.random() < self.opts.cleanup_chance:
-				self._cache_dir_cleanup()
+		if not self.opts.proc: return p
+		if isinstance(magick := self.opts.proc.magick, dict):
+			magick = magick.get(dpy.n, magick.get(None))
+		magick.h_flip = random.random() < self.opts.proc.flip_chance
+		img_hash = hash_file(p, person=self.opts.proc.hash_person)
+		img_hash = '\0'.join([img_hash, magick.opts_hash(), *map(str, [dpy.w, dpy.h])])
+		img_hash = hash_str(img_hash, 16, self.opts.proc.hash_person)
+		k, k_prev, p_src = f'current.{dpy.n}', f'last.{dpy.n}', p
+		if k in self.proc_files:
+			if self.opts.proc.cache and k_prev in self.proc_files:
+				self.proc_files[k_prev].unlink(missing_ok=True)
+			self.proc_files[k_prev] = self.proc_files[k]
+		p = self.proc_files[k] = self.proc_dir / f'fgbg.{img_hash}.png'
+		if not p.exists():
+			p_tmp = self.proc_files['tmp'] = p.parent / (p.name + '.tmp')
+			try: image_magick(p_src, p_tmp, magick, dpy)
+			except ImageMagickSkip:
+				self.p_skip.add(p_src)
+				return self.get_random_image(dpy)
+			p_tmp.rename(p)
+		else: p.touch()
+		if self.opts.cleanup and random.random() < self.opts.cleanup_chance:
+			self._cache_dir_cleanup()
 		return p
 
 	@_proc_error_wrapper
 	def proc_desktop_label(self, p, label_fmt, dpy, x, y):
-		# Keep two sets of paths and switch between them,
-		#  as E detects same path and doesn't actually change background.
-		p_dst = list(( self.proc_dir_tmp /
-			f'fgbg.desktop.{self.boot_tag}.{v}.m{dpy.n}-x{x}-y{y}.png' ) for v in 'ab')
-		p_dst = sorted(p_dst, key=p_mtime)[0]
+		# Generate unique names each time, cleaning up any old one(s) with same prefix
+		# Recent E seem to cache images even as you swap between two A/B ones
+		fn_tpl = f'fgbg.desktop.{self.boot_tag}.m{dpy.n}-x{x}-y{y}.{{}}.png'
+		p_dst = self.proc_dir_tmp / fn_tpl.format(uniq := hash_str(os.urandom(8), 10))
 		label = label_fmt.format(x=x+1, y=y+1) # to 1-indexed human value
 		image_magick(p, p_dst, self.opts.proc.desktop_label, dpy, desktop_label=label)
+		for p in self.proc_dir_tmp.glob(fn_tpl.format('*')):
+			if p != p_dst: p.unlink(missing_ok=True)
 		return p_dst
 
 
