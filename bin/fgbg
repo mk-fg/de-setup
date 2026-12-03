@@ -2,7 +2,7 @@
 
 import itertools as it, functools as ft, ctypes as ct, pathlib as pl
 import subprocess as sp, dataclasses as dcs, hashlib as hl
-import os, sys, re, random, math, time, signal, base64, errno, warnings, threading
+import os, sys, re, random, math, time, signal, base64, errno, warnings, threading, ast
 
 p_err = ft.partial(print, file=sys.stderr, flush=True)
 gather_wrap = lambda t: (lambda func: (lambda *a,**k: t(func(*a,**k))))
@@ -360,14 +360,14 @@ class ImagePickerError(Exception): pass
 
 @dcs.dataclass
 class ImageProcessingOpts:
-	cache: bool; hash_person: str; desktop_label: bool
+	cache: str; hash_person: str; desktop_label: bool
 	flip_chance: float = 0.5; magick: any = None
 
 @dcs.dataclass
 class ImagePickerOpts:
 	desktop_same: bool; proc: any
 	dir_refresh_interval: float = 12*3600; proc_retries: int = 8
-	cleanup: bool = True; cleanup_chance: float = 0.05; cleanup_size: int = 1000 * 2**20
+	cache_clean_chance: float = 0.05; cache_clean_megs: int = 1000
 
 class ImagePath(pl.PosixPath):
 	__slots__ = 'img_src',
@@ -388,7 +388,7 @@ class ImagePicker:
 	def __enter__(self):
 		self.proc_dir = None
 		if self.opts.proc and self.opts.proc.cache:
-			self.proc_dir = pl.Path('~/.cache/fgbg').expanduser()
+			self.proc_dir = pl.Path(self.opts.proc.cache).expanduser()
 			self.proc_dir.mkdir(exist_ok=True)
 		self.proc_dir_tmp = pl.Path(os.environ.get('XDG_RUNTIME_DIR') or '/tmp') / 'fgbg'
 		if not self.proc_dir or self.opts.proc.desktop_label:
@@ -398,7 +398,8 @@ class ImagePicker:
 		return self
 
 	def __exit__(self, *err):
-		if self.opts.proc and not self.opts.proc.cache and self.opts.cleanup:
+		if ( self.opts.proc and not self.opts.proc.cache
+				and self.opts.cache_clean_chance > 0.0001 ):
 			for p in self.proc_files.values(): p.unlink(missing_ok=True)
 
 	def _p_list_init(self, paths):
@@ -460,7 +461,8 @@ class ImagePicker:
 			else: files.append((s.st_mtime, s.st_size, p))
 		files.sort(reverse=True)
 		files_size = sum(f[1] for f in files)
-		while files and files_size > self.opts.cleanup_size:
+		file_size_max = self.opts.cache_clean_megs * 2**20
+		while files and files_size > file_size_max:
 			mtime, size, p = files.pop() # oldest one
 			if p in files_keep: continue
 			files_size -= size
@@ -536,8 +538,7 @@ class ImagePicker:
 				return self.get_random_image(dpy)
 			p_tmp.rename(p)
 		else: p.touch()
-		if self.opts.cleanup and random.random() < self.opts.cleanup_chance:
-			self._cache_dir_cleanup()
+		if random.random() < self.opts.cache_clean_chance: self._cache_dir_cleanup()
 		return p
 
 	@_proc_error_wrapper
@@ -662,8 +663,10 @@ def main(args=None):
 
 	parser = argparse.ArgumentParser(
 		usage='%(prog)s [options] path ...',
-		formatter_class=argparse.RawTextHelpFormatter,
-		description='Set E desktop background via DBus API.' )
+		formatter_class=argparse.RawTextHelpFormatter, description=dd('''
+			Set E desktop background via DBus API after scaling and processing.
+			Works either as a one-off tool or a daemon to
+				keep cycling wallpapers at random after some time interval.'''))
 	parser.add_argument('path', nargs='*', help=dd('''
 		Background image or directory path(s).
 		If path is a directory, images get matches by
@@ -724,8 +727,6 @@ def main(args=None):
 	group.add_argument('-p', '--process', action='store_true', help=dd('''
 		Enable processing for image to desktop background using ImageMagick/wand-py.
 		This includes smart scaling, adding text label(s) to the corner and such stuff.'''))
-	group.add_argument('--no-cache', action='store_true',
-		help='Disable using ~/.cache/fgbg for caching processed images.')
 	group.add_argument('--label-style',
 		metavar='font-spec(:color)(:outline)(:ox)(:oy)',
 		default=':'.join(map(str, def_proc_label)), help=dd('''
@@ -745,17 +746,27 @@ def main(args=None):
 		default=':'.join(map(str, def_desktop_label)), help=dd('''
 			Font specification for per-virtual-desktop label for fontconfig.
 			Same format as --label-style. Default: %(default)s'''))
+	group.add_argument('--cache', metavar='dir', default='~/.cache/fgbg', help=dd('''
+		Cache directory to use for for scaled images. Default: %(default)s
+		Use empty value or "-" to disable using this cache entirely.
+		Cleaned-up according to chance/size in -O/--picker-opts.'''))
+	group.add_argument('--filename-seed', metavar='string', default='fgbg.1', help=dd('''
+		String to use in cache and tmp hash-filenames. Default: %(default)s
+		Allows script instances to use different files in same dir(s).'''))
+
+	group = parser.add_argument_group('More advanced/internal options')
 	group.add_argument('-o', '--magick-opts', action='append',
-		metavar='[mN;]key1=value1;key2.key3=value2;...', help=dd('''
+		metavar='[mN;]key1=value1[;key2[.subkey]=value2...]', help=dd('''
 			Any free-form processing options to assign as-is to ImageMagickOpts object.
 			Example: -o 'm0; tall_scale.gravity=0.7' -o 'm1; label_font_size=23; tall_scale=None'
 			Keys are strings, which can be dot-separated to assign value to a child object.
 			Values should be in a "python literal" format, with no extra type conversion.
 			Optional m0, m1, ... prefix can be added to set monitor to apply these to.
 			Can be used multiple times, to apply all specified parameters.'''))
-	group.add_argument('--fn-seed', metavar='string', default='fgbg.1', help=dd('''
-		String to use in cache and tmp hash-filenames.
-		Allows script instances to use different files in same dir(s).'''))
+	group.add_argument('-O', '--picker-opts', action='append',
+		metavar='key1=value1[;key2=value2...]', help=dd('''
+			Same as -o/--magick-opts above, but for ImagePickerOpts properties.
+			No display prefixes. Example: -O 'cache_clean_chance=0.1; cache_clean_megs=500' '''))
 
 	opts = parser.parse_args(sys.argv[1:] if args is None else args)
 
@@ -794,19 +805,18 @@ def main(args=None):
 				font_path, int(font_size), color_font, color_label, int(ox), int(oy) )
 		magick = _parse_label_style(opts.label_style, def_proc_label)
 
-		if opts.magick_opts:
-			import ast
+		if props := opts.magick_opts:
 			updates = dict()
-			for opt_raw in map(str.strip, opts.magick_opts):
+			for opt_raw in map(str.strip, props):
 				try:
 					dpy, opt = ( (int(m.group(1)), opt_raw[m.end():])
 						if (m := re.search(r'^[Mm](\d+)\s*;', opt_raw)) else (None, opt_raw) )
-					for opt in map(str.strip, opt.split(';')):
+					for opt in opt.split(';'):
 						if not (opt := opt.strip()): continue
 						k, v = map(str.strip, opt.split('=', 1))
 						k, v = tuple(s.strip() for s in k.split('.', 1)), ast.literal_eval(v)
 						updates.setdefault(dpy, dict())[k] = v
-				except: parser.error(f'Failed to parse -o/--magick-opt string: {opt_raw}')
+				except: parser.error(f'Failed to parse -o/--magick-opts string: {opt_raw}')
 			for dpy, upd in updates.items():
 				m = magick
 				for k, v in sorted(upd.items(), key=lambda v: (v is not None, v)):
@@ -815,16 +825,26 @@ def main(args=None):
 				updates[dpy] = m
 			if not set(updates).difference([None]): magick = updates[None]
 			else: magick, updates[None] = updates, magick
+
 		desktop_label_opts = None
 		if not opts.desktop_label_disable:
 			desktop_label_opts = _parse_label_style(opts.desktop_label_style, def_desktop_label)
+		if not (p_cache := opts.cache) or p_cache == '-': p_cache = ''
 		image_proc_opts = ImageProcessingOpts(
-			cache=not opts.no_cache, hash_person=opts.fn_seed.encode(),
+			cache=p_cache, hash_person=opts.filename_seed.encode(),
 			desktop_label=desktop_label_opts, flip_chance=opts.hflip_chance, magick=magick )
 
 	picker_opts = ImagePickerOpts(
 		proc=image_proc_opts, desktop_same=opts.desktop_same,
 		dir_refresh_interval=parse_time_delta(opts.dir_refresh_interval) )
+	for opt_raw in map(str.strip, opts.picker_opts or list()):
+		try:
+			for opt in opt_raw.split(';'):
+				if not (opt := opt.strip()): continue
+				k, v = opt.split('=', 1); getattr(picker_opts, k := k.strip())
+				setattr(picker_opts, k, ast.literal_eval(v.strip()))
+		except: parser.error(f'Failed to parse -O/--picker-opts string: {opt_raw}')
+
 	try: images = ImagePicker(opts.path, picker_opts)
 	except ImagePickerError as err: parser.error(str(err))
 	with images:
@@ -870,7 +890,7 @@ def main(args=None):
 						if os.waitpid(pid, 0)[1]: p_err('Failed to process/set bg image in a subprocess')
 					else: return set_bg_image(images, dpy_list, dx, dy) # subprocess
 
-			if not daemon: picker_opts.cleanup = False; break # keep processed files after exit
+			if not daemon: picker_opts.cache_clean_chance = 0; break # keep files after exit
 			if daemon.wakeup_sleep(ts_next, delay_max): ts_idle = None
 			status = None if not ts_idle else 'DE is idle, will update background after activity'
 			bg_cycle, ts_next = daemon.wakeup_check(status)
